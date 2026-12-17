@@ -69,7 +69,7 @@ async function createTempEmail() {
         if (res.data?.id) return { email, password, id: res.data.id };
         return null;
     } catch (e) {
-        console.error('Erreur création mail:', e.response?.data || e.message);
+        console.error('mail creation error:', e.response?.data || e.message);
         return null;
     }
 }
@@ -112,15 +112,15 @@ async function getMessageContent(token, id) {
 export default {
     name: 'mail',
     version: '1.0.0',
-    description: 'Génère une adresse email temporaire et reçoit ses messages, via mail.tm',
+    description: 'Creates a temporary email address and receives its messages, via mail.tm',
     commands: ['mail'],
     category: 'media',
-    usage: '.mail <gen|inbox|read [numéro]|delete>',
+    usage: '.mail <gen|inbox|read [number]|delete>',
     tips: [
-        '.mail gen crée une adresse valable 1 heure',
-        '.mail inbox affiche les messages reçus',
-        '.mail read 1 affiche le message n°1 et en extrait le code si présent',
-        '.mail delete supprime la session en cours'
+        '.mail gen creates an address valid for 1 hour',
+        '.mail inbox shows received messages',
+        '.mail read 1 shows message #1 and extracts its code if any',
+        '.mail delete removes the current session'
     ],
     async handler(client, message, args, { box, S }) {
         const sender = message.key.participant || message.key.remoteJid;
@@ -130,11 +130,11 @@ export default {
         if (!sub || sub === 'help') {
             return client.sendMessage(sender, {
                 text: box(
-                    `│ *📧 EMAIL TEMPORAIRE*`, `│`,
-                    `│ *.mail gen* — créer une adresse`,
-                    `│ *.mail inbox* — voir les messages`,
-                    `│ *.mail read [n°]* — lire un message`,
-                    `│ *.mail delete* — supprimer l'adresse`
+                    `│ *📧 TEMPORARY EMAIL*`, `│`,
+                    `│ *.mail gen* — create an address`,
+                    `│ *.mail inbox* — see messages`,
+                    `│ *.mail read [no.]* — read a message`,
+                    `│ *.mail delete* — delete the address`
                 ),
                 nativeFlow: S.chan
             });
@@ -146,19 +146,19 @@ export default {
             if (old && !old.isExpired()) {
                 return client.sendMessage(sender, {
                     text: box(
-                        `│ *⚠️ Email déjà actif*`, `│`,
+                        `│ *⚠️ Email already active*`, `│`,
                         `│ *📧 ${old.email}*`, `│`,
-                        `│ *⏱️ Expire dans ${60 - old.getAge()}m*`
+                        `│ *⏱️ Expires in ${60 - old.getAge()}m*`
                     ),
                     nativeFlow: S.chan
                 });
             }
 
-            await client.sendMessage(sender, { text: box(`│ *🔄 Création en cours...*`) });
+            await client.sendMessage(sender, { text: box(`│ *🔄 Creating...*`) });
 
             const data = await createTempEmail();
             if (!data) {
-                return client.sendMessage(sender, { text: box(`│ *❌ Erreur lors de la création*`), nativeFlow: S.chan });
+                return client.sendMessage(sender, { text: box(`│ *❌ Creation failed*`), nativeFlow: S.chan });
             }
 
             const session = new TempMail(data.email, data.password, data.id);
@@ -166,15 +166,15 @@ export default {
 
             return client.sendMessage(sender, {
                 text: box(
-                    `│ *✅ Email créé !*`, `│`,
+                    `│ *✅ Email created !*`, `│`,
                     `│ *📧 ${data.email}*`,
                     `│ *🔑 ${data.password}*`, `│`,
-                    `│ *⏳ Durée : 1 heure*`, `│`,
+                    `│ *⏳ Duration : 1 hour*`, `│`,
                     `│ *.mail inbox* — *.mail read 1*`
                 ),
                 nativeFlow: [
-                    { text: '📧 Copier email', copy: data.email },
-                    { text: '🔑 Copier password', copy: data.password },
+                    { text: '📧 Copy email', copy: data.email },
+                    { text: '🔑 Copy password', copy: data.password },
                     ...S.chan
                 ]
             });
@@ -184,14 +184,14 @@ export default {
         if (['inbox', 'messages', 'list'].includes(sub)) {
             const s = mailSessions.get(sender);
             if (!s) {
-                return client.sendMessage(sender, { text: box(`│ *❌ Aucun email actif. Fais .mail gen d'abord*`), nativeFlow: S.chan });
+                return client.sendMessage(sender, { text: box(`│ *❌ No active email. Use .mail gen first*`), nativeFlow: S.chan });
             }
             if (s.isExpired()) {
                 mailSessions.delete(sender);
-                return client.sendMessage(sender, { text: box(`│ *❌ Email expiré. Fais .mail gen*`), nativeFlow: S.chan });
+                return client.sendMessage(sender, { text: box(`│ *❌ Email expired. Use .mail gen*`), nativeFlow: S.chan });
             }
 
-            await client.sendMessage(sender, { text: box(`│ *📥 Récupération...*`) });
+            await client.sendMessage(sender, { text: box(`│ *📥 Fetching...*`) });
 
             if (!s.token) s.token = await getToken(s.email, s.password);
             const msgs = await getMessages(s.token);
@@ -200,9 +200,9 @@ export default {
             if (!msgs.length) {
                 return client.sendMessage(sender, {
                     text: box(
-                        `│ *📭 Aucun message*`, `│`,
+                        `│ *📭 No message*`, `│`,
                         `│ *📧 ${s.email}*`, `│`,
-                        `│ *⏱️ Expire dans ${60 - s.getAge()}m*`
+                        `│ *⏱️ Expires in ${60 - s.getAge()}m*`
                     ),
                     nativeFlow: S.chan
                 });
@@ -211,8 +211,8 @@ export default {
             const lines = [`│ *📥 Inbox (${msgs.length})*`, `│`];
             msgs.slice(0, 10).forEach((m, i) => {
                 lines.push(
-                    `│ ${i + 1}. ${m.subject || 'Sans objet'}`,
-                    `│    De : ${m.from?.address || 'Inconnu'}`,
+                    `│ ${i + 1}. ${m.subject || 'No subject'}`,
+                    `│    From : ${m.from?.address || 'Unknown'}`,
                     `│    → .mail read ${i + 1}`, `│`
                 );
             });
@@ -225,7 +225,7 @@ export default {
             const num = parseInt(args[1]);
             const s = mailSessions.get(sender);
             if (!s) {
-                return client.sendMessage(sender, { text: box(`│ *❌ Aucun email actif*`), nativeFlow: S.chan });
+                return client.sendMessage(sender, { text: box(`│ *❌ No active email*`), nativeFlow: S.chan });
             }
             if (!s.token) s.token = await getToken(s.email, s.password);
 
@@ -235,12 +235,12 @@ export default {
                 s.messages = msgs;
             }
             if (!msgs[num - 1]) {
-                return client.sendMessage(sender, { text: box(`│ *❌ Message introuvable*`), nativeFlow: S.chan });
+                return client.sendMessage(sender, { text: box(`│ *❌ Message not found*`), nativeFlow: S.chan });
             }
 
             const full = await getMessageContent(s.token, msgs[num - 1].id);
             if (!full) {
-                return client.sendMessage(sender, { text: box(`│ *❌ Impossible de lire ce message*`), nativeFlow: S.chan });
+                return client.sendMessage(sender, { text: box(`│ *❌ Unable to read this message*`), nativeFlow: S.chan });
             }
 
             let content = full.text || full.html || '';
@@ -252,8 +252,8 @@ export default {
 
             const lines = [
                 `│ *📧 Message #${num}*`, `│`,
-                `│ *De : ${full.from?.address || 'Inconnu'}*`,
-                `│ *Objet : ${full.subject || 'Sans objet'}*`, `│`,
+                `│ *From : ${full.from?.address || 'Unknown'}*`,
+                `│ *Subject : ${full.subject || 'No subject'}*`, `│`,
                 `│ ${clean}`
             ];
 
@@ -261,7 +261,7 @@ export default {
             if (codes.length > 0) {
                 const mainCode = codes[0];
                 lines.push(`│`, `│ *🔑 ${mainCode.type} : ${mainCode.value}*`);
-                buttons.unshift({ text: `${mainCode.emoji} Copier ${mainCode.type}`, copy: mainCode.value });
+                buttons.unshift({ text: `${mainCode.emoji} Copy ${mainCode.type}`, copy: mainCode.value });
             }
 
             return client.sendMessage(sender, { text: box(...lines), nativeFlow: buttons });
@@ -271,19 +271,19 @@ export default {
         if (['delete', 'del'].includes(sub)) {
             const s = mailSessions.get(sender);
             if (!s) {
-                return client.sendMessage(sender, { text: box(`│ *❌ Aucun email actif*`), nativeFlow: S.chan });
+                return client.sendMessage(sender, { text: box(`│ *❌ No active email*`), nativeFlow: S.chan });
             }
             mailSessions.delete(sender);
             return client.sendMessage(sender, {
                 text: box(
-                    `│ *✅ Email supprimé*`, `│`,
+                    `│ *✅ Email deleted*`, `│`,
                     `│ *📧 ${s.email}*`, `│`,
-                    `│ *Fais .mail gen pour en créer un nouveau*`
+                    `│ *Use .mail gen to create a new one*`
                 ),
                 nativeFlow: S.chan
             });
         }
 
-        return client.sendMessage(sender, { text: box(`│ *❌ Commande invalide. Fais .mail help*`), nativeFlow: S.chan });
+        return client.sendMessage(sender, { text: box(`│ *❌ Invalid command. Use .mail help*`), nativeFlow: S.chan });
     }
 };
