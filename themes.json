@@ -1,6 +1,13 @@
 {
-  "_aide": "Un thème = un perso. Pour en ajouter un : mets sa photo dans le dossier bot/themes/ (ex. naruto.jpg), puis copie le bloc ci-dessous dans 'themes' en changeant 'key' (minuscules, sans espace), 'label' et 'image'. 'image' peut aussi être un lien direct https://… La photo s'affiche avec le menu et avec les réponses des autres commandes. {t} = le texte dans les cadres. Le premier thème de la liste est le thème par défaut.",
+  "_help": "One theme = one character. \"image\" = direct https link to the picture shown with the menu and command replies. {t} = text inside the frames. The first theme is the default.",
   "themes": [
-    { "key": "jinwoo", "label": "Jin Woo (par défaut)", "image": "jinwoo.jpg", "head": "┠─ {t}", "item": "┣ ⌬ {t}", "end": "╰────────────⊷" }
+    {
+      "key": "blackclover",
+      "label": "Black Clover (default)",
+      "image": "https://tinyurl.com/27z9duqk",
+      "head": "┠─ {t}",
+      "item": "┣ ⌬ {t}",
+      "end": "╰────────────⊷"
+    }
   ]
 }
