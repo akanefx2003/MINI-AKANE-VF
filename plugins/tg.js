@@ -10,12 +10,12 @@ const sessions = new Map();
 
 async function getPack(name) {
     const r = await axios.get(`${TG_API}/getStickerSet`, { params: { name }, timeout: 15000 });
-    if (!r.data?.ok) throw new Error('Pack introuvable');
+    if (!r.data?.ok) throw new Error('Pack not found');
     return r.data.result;
 }
 async function dl(fileId) {
     const info = await axios.get(`${TG_API}/getFile`, { params: { file_id: fileId }, timeout: 10000 });
-    if (!info.data?.ok) throw new Error('Récupération du fichier impossible');
+    if (!info.data?.ok) throw new Error('Unable to fetch the file');
     const f = await axios.get(`${TG_FILE}/${info.data.result.file_path}`, { responseType: 'arraybuffer', timeout: 30000 });
     return Buffer.from(f.data);
 }
@@ -23,7 +23,7 @@ async function dl(fileId) {
 export default {
     name: 'tg',
     version: '1.0.0',
-    description: 'Télécharge un pack de stickers Telegram',
+    description: 'Download a Telegram sticker pack',
     commands: ['tg', 'stelegram'],
     category: 'media',
 
@@ -35,17 +35,17 @@ export default {
         const p = config.prefix;
 
         if (input === 'stop') {
-            if (sessions.has(sender)) { sessions.set(sender, { stopped: true }); return reply(box(`│ *⛔ TÉLÉCHARGEMENT ARRÊTÉ*`)); }
-            return reply(box(`│ *❌ AUCUN TÉLÉCHARGEMENT EN COURS*`));
+            if (sessions.has(sender)) { sessions.set(sender, { stopped: true }); return reply(box(`│ *⛔ DOWNLOAD STOPPED*`)); }
+            return reply(box(`│ *❌ NO DOWNLOAD RUNNING*`));
         }
         if (!input) {
-            return reply(box(`│ *🎭 TG STICKER*`, `│`, `│ *UTILISATION :* ${p}tg [lien du pack]`, `│ *EXEMPLE :* ${p}tg https://t.me/addstickers/nom`, `│ *ARRÊTER :* ${p}tg stop`));
+            return reply(box(`│ *🎭 TG STICKER*`, `│`, `│ *USAGE :* ${p}tg [pack link]`, `│ *EXAMPLE :* ${p}tg https://t.me/addstickers/name`, `│ *STOP :* ${p}tg stop`));
         }
-        if (sessions.has(sender)) return reply(box(`│ *⏳ DÉJÀ EN COURS*`, `│ *${p}tg stop pour arrêter*`));
+        if (sessions.has(sender)) return reply(box(`│ *⏳ ALREADY RUNNING*`, `│ *${p}tg stop to cancel*`));
 
         const m = input.match(/t\.me\/addstickers\/([^\s/]+)/);
         const packName = m ? m[1] : input;
-        await reply(box(`│ *🔍 RÉCUPÉRATION DU PACK*`, `│ *${packName}*`));
+        await reply(box(`│ *🔍 FETCHING PACK*`, `│ *${packName}*`));
 
         try {
             const pack = await getPack(packName);
@@ -57,33 +57,33 @@ export default {
 
             await client.sendMessage(jid, { text: box(
                 `│ *🎭 PACK : ${pack.title}*`, `│`,
-                `│ *🖼️ Statiques : ${stat.length}*`,
-                `│ *🎬 Vidéo : ${vid.length}*`,
-                `│ *✨ Animés .tgs (ignorés) : ${anim.length}*`,
-                `│ *📊 Total à envoyer : ${list.length}*`
+                `│ *🖼️ Static : ${stat.length}*`,
+                `│ *🎬 Video : ${vid.length}*`,
+                `│ *✨ Animated .tgs (skipped) : ${anim.length}*`,
+                `│ *📊 Total to send : ${list.length}*`
             ) });
-            if (!list.length) return client.sendMessage(jid, { text: box(`│ *❌ AUCUN STICKER COMPATIBLE*`) });
+            if (!list.length) return client.sendMessage(jid, { text: box(`│ *❌ NO COMPATIBLE STICKER*`) });
 
             sessions.set(sender, { stopped: false });
             let ok = 0, ko = 0;
             for (const st of list) {
                 if (sessions.get(sender)?.stopped) {
                     sessions.delete(sender);
-                    return client.sendMessage(jid, { text: box(`│ *⛔ ARRÊTÉ*`, `│ *${ok} envoyés, ${ko} échoués*`) });
+                    return client.sendMessage(jid, { text: box(`│ *⛔ STOPPED*`, `│ *${ok} sent, ${ko} failed*`) });
                 }
                 try {
                     const buf = await dl(st.file_id);
                     await client.sendMessage(jid, st.is_video ? { sticker: buf, mimetype: 'video/mp4', isAnimated: true } : { sticker: buf, mimetype: 'image/webp' });
                     ok++;
                     await new Promise((r) => setTimeout(r, 600));
-                } catch (e) { console.error('[TG] sticker échoué :', e.message); ko++; }
+                } catch (e) { console.error('[TG] sticker failed:', e.message); ko++; }
             }
             sessions.delete(sender);
-            return client.sendMessage(jid, { text: box(`│ *✅ PACK TERMINÉ*`, `│ *${ok} envoyés, ${ko} échoués*`) });
+            return client.sendMessage(jid, { text: box(`│ *✅ PACK COMPLETE*`, `│ *${ok} sent, ${ko} failed*`) });
         } catch (e) {
             sessions.delete(sender);
-            console.error('[TG] erreur :', e.message);
-            return reply(box(`│ *❌ PACK INTROUVABLE*`, `│ *${packName}*`, `│ *Vérifie que le lien est correct*`));
+            console.error('[TG] error:', e.message);
+            return reply(box(`│ *❌ PACK NOT FOUND*`, `│ *${packName}*`, `│ *Check that the link is correct*`));
         }
     }
 };
