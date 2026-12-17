@@ -7,7 +7,7 @@ const same = (p, ...jids) => {
 
 async function ctx(client, message) {
     const chat = message.key.remoteJid;
-    if (!chat.endsWith('@g.us')) return { err: '❌ COMMANDE RÉSERVÉE AUX GROUPES' };
+    if (!chat.endsWith('@g.us')) return { err: '❌ GROUP ONLY COMMAND' };
     const meta = await client.groupMetadata(chat);
     const sender = message.key.participant || chat;
     const me = client.user.id;
@@ -18,7 +18,7 @@ async function ctx(client, message) {
 export default {
     name: 'groupe',
     version: '1.0.0',
-    description: 'Outils de gestion de groupe',
+    description: 'Group management tools',
     commands: ['tagall', 'kickall', 'kick', 'hidtag', 'mute', 'invite'],
     category: 'groupe',
 
@@ -28,13 +28,13 @@ export default {
         const c = await ctx(client, message);
         const reply = (t, extra = {}) => client.sendMessage(message.key.remoteJid, { text: t, ...extra }, { quoted: message });
         if (c.err) return reply(box(`│ *${c.err}*`));
-        if (!c.isAdmin) return reply(box(`│ *❌ RÉSERVÉ AUX ADMINS*`));
+        if (!c.isAdmin) return reply(box(`│ *❌ ADMINS ONLY*`));
         const { chat, meta, me } = c;
         const ids = meta.participants.map((p) => p.id);
 
         switch (cmd) {
             case 'tagall': {
-                const note = args.join(' ') || 'Attention tout le monde';
+                const note = args.join(' ') || 'Attention everyone';
                 const lines = [`│ *📢 ${note}*`, `│`, ...ids.map((j) => `│ @${num(j)}`)];
                 return reply(box(...lines), { mentions: ids });
             }
@@ -46,29 +46,29 @@ export default {
             case 'kick': {
                 const ci = message.message?.extendedTextMessage?.contextInfo;
                 const targets = [...(ci?.mentionedJid || []), ...(ci?.participant && !ci.mentionedJid?.length ? [ci.participant] : [])];
-                if (!targets.length) return reply(box(`│ *Usage : ${config.prefix}kick @membre*`, `│ *ou réponds à son message*`));
+                if (!targets.length) return reply(box(`│ *Usage : ${config.prefix}kick @member*`, `│ *or reply to their message*`));
                 const ok = targets.filter((t) => !same({ id: me }, t));
                 await client.groupParticipantsUpdate(chat, ok, 'remove');
-                return reply(box(`│ *✅ ${ok.length} MEMBRE(S) EXPULSÉ(S)*`));
+                return reply(box(`│ *✅ ${ok.length} MEMBER(S) REMOVED*`));
             }
             case 'kickall': {
                 const victims = meta.participants.filter((p) => !p.admin && !same(p, me)).map((p) => p.id);
-                if (!victims.length) return reply(box(`│ *Aucun membre à expulser*`));
+                if (!victims.length) return reply(box(`│ *No member to remove*`));
                 for (let i = 0; i < victims.length; i += 10) {
                     await client.groupParticipantsUpdate(chat, victims.slice(i, i + 10), 'remove').catch(() => {});
                     await new Promise((r) => setTimeout(r, 1500));
                 }
-                return reply(box(`│ *✅ ${victims.length} MEMBRE(S) EXPULSÉ(S)*`));
+                return reply(box(`│ *✅ ${victims.length} MEMBER(S) REMOVED*`));
             }
             case 'mute': {
                 const off = (args[0] || '').toLowerCase() === 'off';
                 await client.groupSettingUpdate(chat, off ? 'not_announcement' : 'announcement');
-                return reply(box(off ? `│ *🔊 GROUPE OUVERT À TOUS*` : `│ *🔇 GROUPE RÉSERVÉ AUX ADMINS*`, `│ *${config.prefix}mute off pour rouvrir*`));
+                return reply(box(off ? `│ *🔊 GROUP OPEN TO EVERYONE*` : `│ *🔇 GROUP ADMINS ONLY*`, `│ *${config.prefix}mute off to reopen*`));
             }
             case 'invite': {
                 if ((args[0] || '').toLowerCase() === 'reset') {
                     await client.groupRevokeInvite(chat);
-                    await reply(box(`│ *♻️ ANCIEN LIEN ANNULÉ*`, `│ *nouveau lien généré*`));
+                    await reply(box(`│ *♻️ OLD LINK REVOKED*`, `│ *new link generated*`));
                 }
                 const code = await client.groupInviteCode(chat);
                 try {
@@ -76,14 +76,14 @@ export default {
                         groupInvite: {
                             inviteCode: code,
                             inviteExpiration: Date.now() + 86400000,
-                            text: '👋🏻 Rejoins notre groupe !',
+                            text: '👋🏻 Join our group!',
                             jid: chat,
                             subject: meta.subject
                         }
                     }, { quoted: message });
                 } catch (e) {
                     console.error('groupInvite :', e.message);
-                    return reply(box(`│ *🔗 LIEN D'INVITATION*`, `│`, `│ https://chat.whatsapp.com/${code}`));
+                    return reply(box(`│ *🔗 INVITE LINK*`, `│`, `│ https://chat.whatsapp.com/${code}`));
                 }
             }
         }
