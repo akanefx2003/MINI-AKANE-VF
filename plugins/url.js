@@ -10,7 +10,7 @@ async function shortenUrl(longUrl) {
 export default {
     name:        'url',
     version:     '1.0.0',
-    description: 'Upload un média et génère son lien CDN direct',
+    description: 'Upload a media and get its direct CDN link',
     author:      'AkaneMD',
     commands:    ['url'],
     category:    'media',
@@ -26,12 +26,12 @@ export default {
             return client.sendMessage(jid, {
                 text: box(
                     `│ *🔗 URL UPLOADER*`, `│`,
-                    `│ *⚠️ RÉPONDS À UN MÉDIA*`,
-                    `│ *POUR GÉNÉRER SON LIEN !*`, `│`,
-                    `│ *📁 SUPPORTS :*`,
-                    `│ 🖼️ Image • 🎥 Vidéo`,
+                    `│ *⚠️ REPLY TO A MEDIA*`,
+                    `│ *TO GET ITS LINK !*`, `│`,
+                    `│ *📁 SUPPORTED :*`,
+                    `│ 🖼️ Image • 🎥 Video`,
                     `│ 🎵 Audio • 📄 Document`, `│`,
-                    `│ *💡 Réponds à un média puis tape .url*`,
+                    `│ *💡 Reply to a media then type .url*`,
                 ),
                 nativeFlow: S.chan
             }, { quoted: message });
@@ -44,7 +44,7 @@ export default {
 
         if (!mediaData) {
             return client.sendMessage(jid, {
-                text: box(`│ *❌ MÉDIA NON SUPPORTÉ*`, `│`, `│ *Réponds à une image, vidéo,*`, `│ *audio ou document.*`),
+                text: box(`│ *❌ UNSUPPORTED MEDIA*`, `│`, `│ *Reply to an image, video,*`, `│ *audio or document.*`),
                 nativeFlow: S.chan
             }, { quoted: message });
         }
@@ -58,7 +58,7 @@ export default {
             const fakeMsg = { key: { ...message.key }, message: quoted };
             const buffer  = await downloadMediaMessage(fakeMsg, 'buffer', {});
 
-            if (!buffer || buffer.length === 0) throw new Error('Impossible de télécharger le média');
+            if (!buffer || buffer.length === 0) throw new Error('Unable to download the media');
 
             // ── Déterminer l'extension ────────────────────────────────────
             let extension = 'bin';
@@ -95,35 +95,35 @@ export default {
             const data = await res.json();
             let link   = data?.url || data?.link || (typeof data === 'string' ? data : null);
             if (typeof link === 'object') link = link?.url || link?.link;
-            if (!link) throw new Error('CDN n\'a pas retourné de lien');
+            if (!link) throw new Error('CDN did not return a link');
             link = await shortenUrl(link.trim());
 
             const sizeMB = (buffer.length / 1024 / 1024).toFixed(2);
             await client.sendMessage(jid, { react: { text: '✅', key: message.key } });
 
             const typeLabel = quoted.imageMessage ? '🖼️ Image'
-                : quoted.videoMessage   ? '🎥 Vidéo'
+                : quoted.videoMessage   ? '🎥 Video'
                 : quoted.audioMessage   ? '🎵 Audio'
-                : `📄 ${quoted.documentMessage?.fileName || `fichier.${extension}`}`;
+                : `📄 ${quoted.documentMessage?.fileName || `file.${extension}`}`;
 
             // Texte seul (le média n'est pas renvoyé) + bouton pour copier le lien
             await client.sendMessage(jid, {
                 text: box(
-                    `│ *✅ LIEN GÉNÉRÉ !*`, `│`,
+                    `│ *✅ LINK GENERATED !*`, `│`,
                     `│ *${typeLabel} • ${sizeMB} MB*`, `│`,
-                    `│ *🌐 LIEN :*`,
+                    `│ *🌐 LINK :*`,
                     `│ ${link}`,
                 ),
-                nativeFlow: [{ text: '📋 Copier le lien', copy: link }]
+                nativeFlow: [{ text: '📋 Copy link', copy: link }]
             }, { quoted: message });
 
         } catch (error) {
             await client.sendMessage(jid, { react: { text: '❌', key: message.key } });
             await client.sendMessage(jid, {
                 text: box(
-                    `│ *❌ ÉCHEC DE L'UPLOAD*`, `│`,
+                    `│ *❌ UPLOAD FAILED*`, `│`,
                     `│ *${error.message}*`, `│`,
-                    `│ *💡 Réessaie dans quelques secondes*`,
+                    `│ *💡 Try again in a few seconds*`,
                 ),
                 nativeFlow: S.chan
             }, { quoted: message });
