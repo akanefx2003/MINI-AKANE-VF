@@ -101,7 +101,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
         if (_isRecentlyKicked(noAdminKey)) return;
         _markKicked(noAdminKey);
         return client.sendMessage(chat, {
-            text: box(`│ *🤖 BOT DÉTECTÉ : @${sNum}*`, `│`, `│ *Rends-moi admin pour que je puisse agir.*`),
+            text: box(`│ *🤖 BOT DETECTED : @${sNum}*`, `│`, `│ *Make me admin so I can act.*`),
             mentions: [sender]
         }).catch(() => {});
     }
@@ -112,7 +112,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
         await _deleteTriggerMessage(client, chat, msgKey);
         try { await client.groupParticipantsUpdate(chat, [sender], 'remove'); } catch {}
         return client.sendMessage(chat, {
-            text: box(`│ *🤖💨 @${sNum} EXPULSÉ*`, `│`, `│ *Les bots ne sont pas autorisés ici.*`),
+            text: box(`│ *🤖💨 @${sNum} REMOVED*`, `│`, `│ *Bots are not allowed here.*`),
             mentions: [sender]
         });
     }
@@ -125,7 +125,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
 
     if (count < MAX_WARNS) {
         return client.sendMessage(chat, {
-            text: box(`│ *👀 @${sNum} RESSEMBLE À UN BOT*`, `│`, `│ *Avertissement ${count}/${MAX_WARNS}*`),
+            text: box(`│ *👀 @${sNum} LOOKS LIKE A BOT*`, `│`, `│ *Warning ${count}/${MAX_WARNS}*`),
             mentions: [sender]
         });
     }
@@ -134,7 +134,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
     _markKicked(trackKey);
     try { await client.groupParticipantsUpdate(chat, [sender], 'remove'); } catch {}
     return client.sendMessage(chat, {
-        text: box(`│ *🤖💨 @${sNum} EXPULSÉ*`, `│`, `│ *Trop d'avertissements ignorés.*`),
+        text: box(`│ *🤖💨 @${sNum} REMOVED*`, `│`, `│ *Too many warnings ignored.*`),
         mentions: [sender]
     });
 }
@@ -144,7 +144,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
 export default {
     name: 'antibot',
     version: '2.0.0',
-    description: 'Détecte et sanctionne les comptes bots dans les groupes',
+    description: 'Detects and punishes bot accounts in groups',
     commands: ['antibot'],
     category: 'groupe',
 
@@ -191,7 +191,7 @@ export default {
         const chat = message.key.remoteJid;
         if (!chat.endsWith('@g.us')) {
             return client.sendMessage(chat, {
-                text: box(`│ *❌ COMMANDE RÉSERVÉE AUX GROUPES*`)
+                text: box(`│ *❌ GROUP ONLY COMMAND*`)
             }, { quoted: message });
         }
 
@@ -203,29 +203,29 @@ export default {
         if (sub === 'on' || sub === 'warn') {
             db.groups[chat] = 'warn';
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ ANTIBOT ACTIVÉ (mode avertissement)*`) });
+            return client.sendMessage(chat, { text: box(`│ *✅ ANTIBOT ENABLED (warning mode)*`) });
         }
 
         if (sub === 'kick') {
             db.groups[chat] = 'kick';
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ ANTIBOT ACTIVÉ (mode kick direct)*`) });
+            return client.sendMessage(chat, { text: box(`│ *✅ ANTIBOT ENABLED (instant kick mode)*`) });
         }
 
         if (sub === 'off') {
             delete db.groups[chat];
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ ANTIBOT DÉSACTIVÉ*`) });
+            return client.sendMessage(chat, { text: box(`│ *✅ ANTIBOT DISABLED*`) });
         }
 
         if (sub === 'addbot') {
             const numArg = (args[1] || '').replace(/\D/g, '');
             if (!numArg) return client.sendMessage(chat, {
-                text: box(`│ *Usage : ${config?.prefix || '.'}antibot addbot [numéro]*`)
+                text: box(`│ *Usage : ${config?.prefix || '.'}antibot addbot [number]*`)
             }, { quoted: message });
             if (!db.knownBots.includes(numArg)) db.knownBots.push(numArg);
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ AJOUTÉ À LA LISTE NOIRE : ${numArg}*`) });
+            return client.sendMessage(chat, { text: box(`│ *✅ ADDED TO BLACKLIST : ${numArg}*`) });
         }
 
         // ── Effacer le casier d'avertissements de quelqu'un ────────────────
@@ -234,9 +234,9 @@ export default {
             if (!target) {
                 return client.sendMessage(chat, {
                     text: box(
-                        `│ *❌ CIBLE MANQUANTE*`, `│`,
-                        `│ *Mentionne la personne ou réponds à son message*`, `│`,
-                        `│ *${config?.prefix || '.'}antibot reset @membre*`
+                        `│ *❌ MISSING TARGET*`, `│`,
+                        `│ *Mention the person or reply to their message*`, `│`,
+                        `│ *${config?.prefix || '.'}antibot reset @member*`
                     )
                 }, { quoted: message });
             }
@@ -251,7 +251,7 @@ export default {
             saveDB(db);
 
             return client.sendMessage(chat, {
-                text: box(`│ *🧹 CASIER EFFACÉ POUR @${targetNum}*`),
+                text: box(`│ *🧹 WARNINGS CLEARED FOR @${targetNum}*`),
                 mentions: [target]
             }, { quoted: message });
         }
@@ -259,14 +259,14 @@ export default {
         const mode = db.groups[chat] || 'off';
         return client.sendMessage(chat, {
             text: box(
-                `│ *🤖 ANTIBOT — STATUT*`, `│`,
-                `│ *Mode actuel : ${mode}*`, `│`,
+                `│ *🤖 ANTIBOT — STATUS*`, `│`,
+                `│ *Current mode : ${mode}*`, `│`,
                 `│ *Usage :*`,
-                `│ *${config?.prefix || '.'}antibot on* — avertit avant kick`,
-                `│ *${config?.prefix || '.'}antibot kick* — expulse direct`,
-                `│ *${config?.prefix || '.'}antibot off* — désactive`,
-                `│ *${config?.prefix || '.'}antibot addbot [num]* — liste noire`,
-                `│ *${config?.prefix || '.'}antibot reset @mbr* — efface son casier`
+                `│ *${config?.prefix || '.'}antibot on* — warns before kick`,
+                `│ *${config?.prefix || '.'}antibot kick* — instant kick`,
+                `│ *${config?.prefix || '.'}antibot off* — disable`,
+                `│ *${config?.prefix || '.'}antibot addbot [num]* — blacklist`,
+                `│ *${config?.prefix || '.'}antibot reset @mbr* — clear warnings`
             )
         }, { quoted: message });
     }
