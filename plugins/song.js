@@ -15,7 +15,6 @@ const API_KEYS = ENV_KEYS.length ? ENV_KEYS : DEFAULT_KEYS;
 
 const API_HOST = 'youtube-mp36.p.rapidapi.com';
 const COUNTER_FILE = './song_counter.json';
-const HELP_IMAGE_URL = 'https://raw.githubusercontent.com/toge021/Media/main/377a.jpg';
 
 // ── Compteur en mémoire (source de vérité) ──────────────────────────────────
 // Le disque n'est qu'un best-effort pour survivre à un redémarrage ; si le
@@ -40,7 +39,7 @@ function saveCounter(index) {
     try {
         fs.writeFileSync(COUNTER_FILE, JSON.stringify({ index }, null, 2));
     } catch (err) {
-        console.warn('⚠️ song_counter.json non sauvegardé (disque plein ?) :', err.code || err.message);
+        console.warn('⚠️ song_counter.json not saved (disk full?) :', err.code || err.message);
     }
 }
 
@@ -58,10 +57,10 @@ function nextKey() {
 }
 
 export async function getAudioBuffer(videoId) {
-    if (!API_KEYS.length) throw new Error('RAPIDAPI_KEYS non configurée');
+    if (!API_KEYS.length) throw new Error('RAPIDAPI_KEYS not configured');
     const { apiKey, counter } = getCurrentApiKey();
     const keyNumber = (counter % API_KEYS.length) + 1;
-    console.log(`🔑 CLE ${keyNumber}/${API_KEYS.length}`);
+    console.log(`🔑 KEY ${keyNumber}/${API_KEYS.length}`);
 
     const dlRes = await axios.get('https://youtube-mp36.p.rapidapi.com/dl', {
         params: { id: videoId },
@@ -76,7 +75,7 @@ export async function getAudioBuffer(videoId) {
         return getAudioBuffer(videoId);
     }
 
-    if (data?.status !== 'ok' || !data?.link) throw new Error('ERREUR DE TELECHARGEMENT');
+    if (data?.status !== 'ok' || !data?.link) throw new Error('DOWNLOAD ERROR');
 
     const audioRes = await axios.get(data.link, {
         responseType: 'arraybuffer',
@@ -95,50 +94,50 @@ export async function getAudioBuffer(videoId) {
 export default {
     name: 'song',
     version: '1.0.0',
-    description: 'Télécharger une musique depuis YouTube',
+    description: 'Download music from YouTube',
     commands: ['song'],
     category: 'media',
-    async handler(client, message, args, { box, S }) {
+    async handler(client, message, args, { box, S, menuImage }) {
         const jid   = message.key.remoteJid;
         const query = args.join(' ').trim();
 
         if (!query) {
             try {
                 return await client.sendMessage(jid, {
-                    image: { url: HELP_IMAGE_URL },
+                    image: menuImage,
                     caption: box(
-                        `│ *🎵 TÉLÉCHARGEUR AUDIO*`, `│`,
-                        `│ *UTILISATION :* .song [TITRE]`, `│`,
-                        `│ *EXEMPLE :* .song oshi no ko*`
+                        `│ *🎵 AUDIO DOWNLOADER*`, `│`,
+                        `│ *USAGE :* .song [TITLE]`, `│`,
+                        `│ *EXAMPLE :* .song black clover opening*`
                     )
                 });
             } catch (err) {
-                console.error('Erreur envoi aide song:', err);
+                console.error('song help error:', err);
                 return;
             }
         }
 
         try {
-            await client.sendMessage(jid, { text: '🔍 *Recherche en cours...*' });
+            await client.sendMessage(jid, { text: '🔍 *Searching...*' });
         } catch (e) {
-            console.error('Erreur envoi msg chargement:', e);
+            console.error('loading message error:', e);
         }
 
         try {
             const resultat = await yts(query);
             if (!resultat?.videos?.length) {
-                return client.sendMessage(jid, { text: box(`│ *❌ "${query}" non trouvé sur YouTube*`) });
+                return client.sendMessage(jid, { text: box(`│ *❌ "${query}" not found on YouTube*`) });
             }
 
             const video   = resultat.videos[0];
             const videoId = video.videoId;
 
-            await client.sendMessage(jid, { text: '⏳ *Téléchargement...*' }, { quoted: message });
+            await client.sendMessage(jid, { text: '⏳ *Downloading...*' }, { quoted: message });
 
             const { buffer, title } = await getAudioBuffer(videoId);
 
             const card = box(
-                `│ *✅ MUSIQUE TÉLÉCHARGÉE !*`, `│`,
+                `│ *✅ MUSIC DOWNLOADED !*`, `│`,
                 `│ *🎵 ${title}*`,
                 `│ *⏱️ ${video.seconds}s*`
             );
@@ -149,12 +148,12 @@ export default {
                     text: card,
                     audioFooter: buffer,
                     nativeFlow: [
-                        { text: '📋 Copier le titre', copy: title },
-                        { text: '▶️ Voir sur YouTube', url: video.url }
+                        { text: '📋 Copy title', copy: title },
+                        { text: '▶️ Watch on YouTube', url: video.url }
                     ]
                 }, { quoted: message });
             } catch (e) {
-                console.error('song carte audio :', e.message);
+                console.error('song audio card:', e.message);
                 await client.sendMessage(jid, {
                     audio: buffer,
                     mimetype: 'audio/mpeg',
@@ -163,8 +162,8 @@ export default {
             }
 
         } catch (err) {
-            console.error('❌ Erreur song:', err.message);
-            await client.sendMessage(jid, { text: box(`│ *❌ Erreur : ${err.message}*`) });
+            console.error('❌ song error:', err.message);
+            await client.sendMessage(jid, { text: box(`│ *❌ Error : ${err.message}*`) });
         }
     }
 };
