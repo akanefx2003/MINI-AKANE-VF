@@ -18,7 +18,7 @@ const OPTIONS = {
 export default {
     name: 'obfuscate',
     version: '1.0.0',
-    description: 'Obscurcit un fichier .js',
+    description: 'Obfuscate a .js file',
     commands: ['obfuscate', 'obs'],
     category: 'media',
 
@@ -27,24 +27,24 @@ export default {
         const quoted = message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
         const doc = quoted?.documentMessage || quoted?.documentWithCaptionMessage?.message?.documentMessage || message.message?.documentMessage;
 
-        if (!doc) return client.sendMessage(jid, { text: box(`│ *🔒 OBFUSCATE*`, `│`, `│ *Réponds à un fichier .js*`, `│ *avec ${config.prefix}obfuscate*`) }, { quoted: message });
-        if (!doc.fileName?.toLowerCase().endsWith('.js')) return client.sendMessage(jid, { text: box(`│ *❌ CE FICHIER N'EST PAS UN .js*`) }, { quoted: message });
+        if (!doc) return client.sendMessage(jid, { text: box(`│ *🔒 OBFUSCATE*`, `│`, `│ *Reply to a .js file*`, `│ *with ${config.prefix}obfuscate*`) }, { quoted: message });
+        if (!doc.fileName?.toLowerCase().endsWith('.js')) return client.sendMessage(jid, { text: box(`│ *❌ THIS FILE IS NOT A .js*`) }, { quoted: message });
 
         try {
-            await client.sendMessage(jid, { text: box(`│ *⏳ OBSCURCISSEMENT EN COURS...*`) }, { quoted: message });
+            await client.sendMessage(jid, { text: box(`│ *⏳ OBFUSCATING...*`) }, { quoted: message });
             const buffer = await downloadMediaMessage({ key: message.key, message: { documentMessage: doc } }, 'buffer', {});
-            if (!buffer?.length) throw new Error('Téléchargement du fichier impossible');
+            if (!buffer?.length) throw new Error('Unable to download the file');
 
             const out = JavaScriptObfuscator.obfuscate(buffer.toString('utf-8'), OPTIONS).getObfuscatedCode();
             return client.sendMessage(jid, {
                 document: Buffer.from(out, 'utf-8'),
                 fileName: doc.fileName.replace(/\.js$/i, '.obf.js'),
                 mimetype: 'application/javascript',
-                caption: box(`│ *✅ FICHIER OBSCURCI*`)
+                caption: box(`│ *✅ FILE OBFUSCATED*`)
             }, { quoted: message });
         } catch (err) {
             console.error('❌ obfuscate :', err.message);
-            return client.sendMessage(jid, { text: box(`│ *❌ ERREUR : ${err.message}*`) }, { quoted: message });
+            return client.sendMessage(jid, { text: box(`│ *❌ ERROR : ${err.message}*`) }, { quoted: message });
         }
     }
 };
