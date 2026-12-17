@@ -103,7 +103,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
         if (_isRecentlyKicked(noAdminKey)) return;
         _markKicked(noAdminKey);
         return client.sendMessage(chat, {
-            text: box(`│ *🔗 LIEN DÉTECTÉ*`, `│`, `│ *Rends-moi admin pour que je puisse agir.*`),
+            text: box(`│ *🔗 LINK DETECTED*`, `│`, `│ *Make me admin so I can act.*`),
             mentions: [sender]
         }).catch(() => {});
     }
@@ -113,7 +113,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
         _markKicked(trackKey);
         try { await client.groupParticipantsUpdate(chat, [sender], 'remove'); } catch {}
         return client.sendMessage(chat, {
-            text: box(`│ *🔗💨 @${sNum} EXPULSÉ*`, `│`, `│ *Les liens ne sont pas autorisés ici.*`),
+            text: box(`│ *🔗💨 @${sNum} REMOVED*`, `│`, `│ *Links are not allowed here.*`),
             mentions: [sender]
         });
     }
@@ -124,7 +124,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
 
     if (count < MAX_WARNS) {
         return client.sendMessage(chat, {
-            text: box(`│ *👀 @${sNum} A POSTÉ UN LIEN*`, `│`, `│ *Avertissement ${count}/${MAX_WARNS}*`),
+            text: box(`│ *👀 @${sNum} POSTED A LINK*`, `│`, `│ *Warning ${count}/${MAX_WARNS}*`),
             mentions: [sender]
         });
     }
@@ -133,7 +133,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
     _markKicked(trackKey);
     try { await client.groupParticipantsUpdate(chat, [sender], 'remove'); } catch {}
     return client.sendMessage(chat, {
-        text: box(`│ *🔗💨 @${sNum} EXPULSÉ*`, `│`, `│ *Trop d'avertissements ignorés.*`),
+        text: box(`│ *🔗💨 @${sNum} REMOVED*`, `│`, `│ *Too many warnings ignored.*`),
         mentions: [sender]
     });
 }
@@ -143,7 +143,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
 export default {
     name: 'antilink',
     version: '1.0.0',
-    description: 'Supprime et sanctionne les liens postés dans le groupe',
+    description: 'Deletes and punishes links posted in the group',
     commands: ['antilink'],
     category: 'groupe',
 
@@ -183,7 +183,7 @@ export default {
         const chat = message.key.remoteJid;
         if (!chat.endsWith('@g.us')) {
             return client.sendMessage(chat, {
-                text: box(`│ *❌ COMMANDE RÉSERVÉE AUX GROUPES*`)
+                text: box(`│ *❌ GROUP ONLY COMMAND*`)
             }, { quoted: message });
         }
 
@@ -194,19 +194,19 @@ export default {
         if (sub === 'on' || sub === 'warn') {
             db.groups[chat] = 'warn';
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ ANTILINK ACTIVÉ (mode avertissement)*`) });
+            return client.sendMessage(chat, { text: box(`│ *✅ ANTILINK ENABLED (warning mode)*`) });
         }
 
         if (sub === 'kick') {
             db.groups[chat] = 'kick';
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ ANTILINK ACTIVÉ (mode kick direct)*`) });
+            return client.sendMessage(chat, { text: box(`│ *✅ ANTILINK ENABLED (instant kick mode)*`) });
         }
 
         if (sub === 'off') {
             delete db.groups[chat];
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ ANTILINK DÉSACTIVÉ*`) });
+            return client.sendMessage(chat, { text: box(`│ *✅ ANTILINK DISABLED*`) });
         }
 
         // ── Effacer le casier d'avertissements de quelqu'un ────────────────
@@ -215,9 +215,9 @@ export default {
             if (!target) {
                 return client.sendMessage(chat, {
                     text: box(
-                        `│ *❌ CIBLE MANQUANTE*`, `│`,
-                        `│ *Mentionne la personne ou réponds à son message*`, `│`,
-                        `│ *${config?.prefix || '.'}antilink reset @membre*`
+                        `│ *❌ MISSING TARGET*`, `│`,
+                        `│ *Mention the person or reply to their message*`, `│`,
+                        `│ *${config?.prefix || '.'}antilink reset @member*`
                     )
                 }, { quoted: message });
             }
@@ -228,7 +228,7 @@ export default {
             _recentlyKicked.delete(trackKey);
 
             return client.sendMessage(chat, {
-                text: box(`│ *🧹 CASIER EFFACÉ POUR @${targetNum}*`),
+                text: box(`│ *🧹 WARNINGS CLEARED FOR @${targetNum}*`),
                 mentions: [target]
             }, { quoted: message });
         }
@@ -236,13 +236,13 @@ export default {
         const mode = db.groups[chat] || 'off';
         return client.sendMessage(chat, {
             text: box(
-                `│ *🔗 ANTILINK — STATUT*`, `│`,
-                `│ *Mode actuel : ${mode}*`, `│`,
+                `│ *🔗 ANTILINK — STATUS*`, `│`,
+                `│ *Current mode : ${mode}*`, `│`,
                 `│ *Usage :*`,
-                `│ *${config?.prefix || '.'}antilink on* — avertit avant kick`,
-                `│ *${config?.prefix || '.'}antilink kick* — expulse direct`,
-                `│ *${config?.prefix || '.'}antilink off* — désactive`,
-                `│ *${config?.prefix || '.'}antilink reset @mbr* — efface son casier`
+                `│ *${config?.prefix || '.'}antilink on* — warns before kick`,
+                `│ *${config?.prefix || '.'}antilink kick* — instant kick`,
+                `│ *${config?.prefix || '.'}antilink off* — disable`,
+                `│ *${config?.prefix || '.'}antilink reset @mbr* — clear warnings`
             )
         }, { quoted: message });
     }
