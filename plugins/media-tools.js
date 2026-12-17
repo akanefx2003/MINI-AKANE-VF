@@ -7,7 +7,7 @@ const unwrap = (q) => q?.viewOnceMessageV2?.message || q?.viewOnceMessage?.messa
 export default {
     name: 'media-tools',
     version: '1.0.0',
-    description: 'Sticker et lecture des vues uniques',
+    description: 'Stickers and view-once reader',
     commands: ['sticker', 's', 'vv'],
     category: 'media',
 
@@ -19,7 +19,7 @@ export default {
         const q = unwrap(quotedRaw) || unwrap(message.message);
 
         const type = ['imageMessage', 'videoMessage', 'audioMessage'].find((t) => q?.[t]);
-        if (!type) return client.sendMessage(jid, { text: box(`│ *⚠️ RÉPONDS À UN MÉDIA*`, `│ *puis tape ${config.prefix}${cmd}*`) }, { quoted: message });
+        if (!type) return client.sendMessage(jid, { text: box(`│ *⚠️ REPLY TO A MEDIA*`, `│ *then type ${config.prefix}${cmd}*`) }, { quoted: message });
 
         const buffer = await downloadMediaMessage({ key: message.key, message: { [type]: q[type] } }, 'buffer', {});
 
@@ -28,7 +28,7 @@ export default {
             return client.sendMessage(jid, { [k]: buffer, caption: q[type].caption || '', ...(k === 'audio' ? { mimetype: 'audio/mpeg' } : {}) }, { quoted: message });
         }
 
-        if (type === 'audioMessage') return client.sendMessage(jid, { text: box(`│ *❌ L'audio ne peut pas devenir un sticker*`) }, { quoted: message });
+        if (type === 'audioMessage') return client.sendMessage(jid, { text: box(`│ *❌ Audio cannot become a sticker*`) }, { quoted: message });
         const sticker = new Sticker(buffer, { pack: 'mini-akane', author: 'akane x light', type: 'full', quality: 60 });
         return client.sendMessage(jid, await sticker.toMessage(), { quoted: message });
     }
