@@ -1,7 +1,7 @@
 {
   "name": "mini-akane-bot",
   "version": "1.0.0",
-  "description": "mini-akane : bot WhatsApp",
+  "description": "mini-akane : WhatsApp bot",
   "main": "index.js",
   "type": "module",
   "scripts": { "start": "node index.js" },
