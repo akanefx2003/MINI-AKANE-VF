@@ -1,0 +1,13 @@
+{
+  "_help": "One theme = one character. \"image\" = direct https link to the picture shown with the menu and command replies. {t} = text inside the frames. The first theme is the default.",
+  "themes": [
+    {
+      "key": "aquaoshino",
+      "label": "Aqua oshino",
+      "image": "https://tinyurl.com/27z9duqk",
+      "head": "┠─ {t}",
+      "item": "┣ ⌬ {t}",
+      "end": "╰────────────⊷"
+    }
+  ]
+}
