@@ -1,9 +1,9 @@
 // plugins/antilink.js
-// Détecte et sanctionne les liens postés dans le groupe (URLs classiques
+// (version VF) Détecte et sanctionne les liens postés dans le groupe (URLs classiques
 // et liens d'invitation WhatsApp).
 //
 // Usage :
-//   {prefix}antilink on    -> mode avertissement (3 warns avant kick)
+//   {prefix}antilink on    -> mode avertissement (4 warns avant kick)
 //   {prefix}antilink kick  -> mode kick direct
 //   {prefix}antilink off   -> désactive dans ce groupe
 //   {prefix}antilink       -> affiche le statut actuel
@@ -15,8 +15,11 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_FILE   = path.join(process.env.INSTANCE_DIR || path.join(__dirname, '..'), 'database', 'antilink.json');
 
-const MAX_WARNS        = 3;
+const MAX_WARNS        = 4;
+const HELP_IMAGE       = 'https://tinyurl.com/2dnakxpx';   // photo du message d’aide
 const KICK_IMMUNITY_MS = 30000;
+
+const NOT_ADMIN = '> *Je ne suis pas admin dans ce groupe gros con.*';
 
 const LINK_REGEX = /(https?:\/\/|www\.)\S+|chat\.whatsapp\.com\/\S+/i;
 
@@ -81,6 +84,9 @@ function _getRawText(message) {
         || '';
 }
 
+// Message simple (sans cadre) ; si WhatsApp refuse l'envoi, on ignore
+const say = (client, chat, text, extra = {}) => client.sendMessage(chat, { text, ...extra }).catch(() => {});
+
 // ─── Sanction ──────────────────────────────────────────────────────────────────
 
 async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, box, forceKick) {
@@ -102,20 +108,14 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
         const noAdminKey = 'noadmin:' + chat;
         if (_isRecentlyKicked(noAdminKey)) return;
         _markKicked(noAdminKey);
-        return client.sendMessage(chat, {
-            text: box(`│ *🔗 LINK DETECTED*`, `│`, `│ *Make me admin so I can act.*`),
-            mentions: [sender]
-        }).catch(() => {});
+        return say(client, chat, NOT_ADMIN);
     }
 
     if (forceKick) {
         _warnCount.delete(trackKey);
         _markKicked(trackKey);
         try { await client.groupParticipantsUpdate(chat, [sender], 'remove'); } catch {}
-        return client.sendMessage(chat, {
-            text: box(`│ *🔗💨 @${sNum} REMOVED*`, `│`, `│ *Links are not allowed here.*`),
-            mentions: [sender]
-        });
+        return say(client, chat, `@${sNum} *tu as été retiré : les liens sont interdits ici.*`, { mentions: [sender] });
     }
 
     const count = (_warnCount.get(trackKey) || 0) + 1;
@@ -123,19 +123,13 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
     if (_warnCount.size > 5000) { const f = _warnCount.keys().next().value; _warnCount.delete(f); }
 
     if (count < MAX_WARNS) {
-        return client.sendMessage(chat, {
-            text: box(`│ *👀 @${sNum} POSTED A LINK*`, `│`, `│ *Warning ${count}/${MAX_WARNS}*`),
-            mentions: [sender]
-        });
+        return say(client, chat, `@${sNum}  *arrête d'envoyer des liens ici enfoire.*\n*Avertissement :* _(${count}/${MAX_WARNS})_`, { mentions: [sender] });
     }
 
     _warnCount.delete(trackKey);
     _markKicked(trackKey);
     try { await client.groupParticipantsUpdate(chat, [sender], 'remove'); } catch {}
-    return client.sendMessage(chat, {
-        text: box(`│ *🔗💨 @${sNum} REMOVED*`, `│`, `│ *Too many warnings ignored.*`),
-        mentions: [sender]
-    });
+    return say(client, chat, `@${sNum} *retiré : trop d'avertissements ignorés.*`, { mentions: [sender] });
 }
 
 // ─── Plugin ────────────────────────────────────────────────────────────────────
@@ -143,7 +137,7 @@ async function punish(client, chat, sender, senderAlt, sNum, trackKey, msgKey, b
 export default {
     name: 'antilink',
     version: '1.0.0',
-    description: 'Deletes and punishes links posted in the group',
+    description: 'Supprime et sanctionne les liens postés dans le groupe',
     commands: ['antilink'],
     category: 'groupe',
 
@@ -183,10 +177,11 @@ export default {
         const chat = message.key.remoteJid;
         if (!chat.endsWith('@g.us')) {
             return client.sendMessage(chat, {
-                text: box(`│ *❌ GROUP ONLY COMMAND*`)
+                text: box(`│ *❌ COMMANDE RÉSERVÉE AUX GROUPES*`)
             }, { quoted: message });
         }
 
+        const p = config?.prefix || '.';
         const sub = (args[0] || '').toLowerCase();
         const db  = loadDB();
         db.groups = db.groups || {};
@@ -194,19 +189,19 @@ export default {
         if (sub === 'on' || sub === 'warn') {
             db.groups[chat] = 'warn';
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ ANTILINK ENABLED (warning mode)*`) });
+            return say(client, chat, '> *ANTILINK ACTIVÉ 🍒*');
         }
 
         if (sub === 'kick') {
             db.groups[chat] = 'kick';
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ ANTILINK ENABLED (instant kick mode)*`) });
+            return say(client, chat, '> *ANTILINK ACTIVÉ 🍒*');
         }
 
         if (sub === 'off') {
             delete db.groups[chat];
             saveDB(db);
-            return client.sendMessage(chat, { text: box(`│ *✅ ANTILINK DISABLED*`) });
+            return say(client, chat, '> *ANTILINK DESACTIVÉ 🍓*');
         }
 
         // ── Effacer le casier d'avertissements de quelqu'un ────────────────
@@ -215,9 +210,9 @@ export default {
             if (!target) {
                 return client.sendMessage(chat, {
                     text: box(
-                        `│ *❌ MISSING TARGET*`, `│`,
-                        `│ *Mention the person or reply to their message*`, `│`,
-                        `│ *${config?.prefix || '.'}antilink reset @member*`
+                        `│ *❌ CIBLE MANQUANTE*`, `│`,
+                        `│ *Mentionne la personne ou réponds à son message*`, `│`,
+                        `│ *${p}antilink reset @membre*`
                     )
                 }, { quoted: message });
             }
@@ -228,22 +223,22 @@ export default {
             _recentlyKicked.delete(trackKey);
 
             return client.sendMessage(chat, {
-                text: box(`│ *🧹 WARNINGS CLEARED FOR @${targetNum}*`),
+                text: box(`│ *🧹 AVERTISSEMENTS EFFACÉS POUR @${targetNum}*`),
                 mentions: [target]
             }, { quoted: message });
         }
 
-        const mode = db.groups[chat] || 'off';
-        return client.sendMessage(chat, {
-            text: box(
-                `│ *🔗 ANTILINK — STATUS*`, `│`,
-                `│ *Current mode : ${mode}*`, `│`,
-                `│ *Usage :*`,
-                `│ *${config?.prefix || '.'}antilink on* — warns before kick`,
-                `│ *${config?.prefix || '.'}antilink kick* — instant kick`,
-                `│ *${config?.prefix || '.'}antilink off* — disable`,
-                `│ *${config?.prefix || '.'}antilink reset @mbr* — clear warnings`
-            )
-        }, { quoted: message });
+        // Aide : cadre fixe + photo
+        const help = `*╭⊷🄰🄽🅃🄸🄻🄸🄽🄺*
+*┣ ⌬ mode par défaut :* ┣(avertissement)
+*┣ ⌬ Usage :*
+*┣ ⌬ .antilink on :* 
+┣(mode-avertissement)
+*┣ ⌬ .antilink kick :* (suppression ┣direct)
+*┣ ⌬ .antilink off :*  _(désactivé)_
+*┣ ⌬ . antilink reset :* (supprime ┣l'avertissement d'un membre 
+*╰⊷─────────◈*`;
+        try { return await client.sendMessage(chat, { image: { url: HELP_IMAGE }, caption: help }, { quoted: message }); }
+        catch (e) { console.error('antilink aide :', e.message); return client.sendMessage(chat, { text: help }, { quoted: message }); }
     }
 };
