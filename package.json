@@ -7,7 +7,7 @@
   "scripts": { "start": "node index.js" },
   "engines": { "node": ">=20.0.0" },
   "dependencies": {
-    "@itsliaaa/baileys": "0.3.19",
+    "@itsliaaa/baileys": "github:itsliaaa/baileys"
     "axios": "^1.7.7",
     "file-type": "^19.0.0",
     "javascript-obfuscator": "^4.1.0",
