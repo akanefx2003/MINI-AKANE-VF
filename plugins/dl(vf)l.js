@@ -168,7 +168,7 @@ async function sendPhotos(client, chat, quoted, files) {
         return;
     }
     await client.sendMessage(chat, {
-        text: '> *Téléchargé avec dl*',
+        text: '> *𝙼𝚒𝚗𝚒-𝚊𝚔𝚊𝚗𝚎 _Ⓐ_*',
         linkPreview: null,          // évite le bouton de chaîne ajouté automatiquement
         cards: files.map((file) => ({ image: fs.readFileSync(file), caption: '', footer: 'mini-akane' })),
     }, { quoted });
