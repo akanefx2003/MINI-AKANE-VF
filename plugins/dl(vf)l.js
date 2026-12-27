@@ -148,7 +148,7 @@ const DOC_MIME = { zip: 'application/zip', apk: 'application/vnd.android.package
 async function sendFile(client, chat, quoted, file) {
     const buffer = fs.readFileSync(file);
     const ext = path.extname(file).slice(1).toLowerCase();
-    const caption = '> *Téléchargé avec dl*';
+    const caption = '> *𝙼𝚒𝚗𝚒-𝚊𝚔𝚊𝚗𝚎 _Ⓐ_*';
     if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
         await client.sendMessage(chat, { image: buffer, caption }, { quoted });
     } else if (['mp4', 'mkv', 'webm', 'mov'].includes(ext)) {
