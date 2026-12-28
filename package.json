@@ -10,6 +10,8 @@
     "@itsliaaa/baileys": "0.3.19",
     "axios": "^1.7.7",
     "file-type": "^19.0.0",
+"youtube-dl-exec": "^3.1.20",
+"ffmpeg-static": "^5.3.0",
     "javascript-obfuscator": "^4.1.0",
     "pino": "^8.18.0",
     "wa-sticker-formatter": "^4.4.4",
