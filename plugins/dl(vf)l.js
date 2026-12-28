@@ -13,6 +13,8 @@ import { fileURLToPath } from 'url';
 let FFMPEG = null;
 try { FFMPEG = (await import('ffmpeg-static')).default || null; } catch {}
 
+const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbE3PI53WHTgnzuQ4Z2l';
+
 const MAX_MB = 90;          // au-delà, WhatsApp refuse ou le téléchargement prend trop de RAM
 const MAX_BYTES = MAX_MB * 1024 * 1024;
 const TIMEOUT_MS = 5 * 60 * 1000;
@@ -152,7 +154,7 @@ async function sendFile(client, chat, quoted, file) {
     if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
         await client.sendMessage(chat, { image: buffer, caption }, { quoted });
     } else if (['mp4', 'mkv', 'webm', 'mov'].includes(ext)) {
-        await client.sendMessage(chat, { video: buffer, caption, mimetype: ext === 'mp4' ? 'video/mp4' : `video/${ext}` }, { quoted });
+        await client.sendMessage(chat, { video: buffer, caption, mimetype: ext === 'mp4' ? 'video/mp4' : `video/${ext}`, nativeFlow: [{ text: 'VOIR LA CHAÎNE 🍁', url: CHANNEL_URL }] }, { quoted });
     } else if (['mp3', 'm4a', 'opus', 'ogg', 'wav', 'aac'].includes(ext)) {
         const mime = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac' }[ext] || `audio/${ext}`;
         await client.sendMessage(chat, { audio: buffer, mimetype: mime }, { quoted });
@@ -204,14 +206,17 @@ async function downloadAndSend(client, chat, quoted, url, mode) {
         let file = null;
         let ytErr = null;
         try {
+            // 720p max, 30 images/s max : les 1080p/4K et 60 fps lagguent sur WhatsApp
             const video = FFMPEG
-                ? 'bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b'          // meilleure image + meilleur son, assemblés par ffmpeg
-                : 'b[height<=720][ext=mp4]/b[height<=720]/b';  // sans ffmpeg : fichier unique, 720p max
+                ? 'bv*[height<=720][fps<=30]+ba/bv*[height<=720]+ba/b[height<=720]/b'  // image + son assemblés par ffmpeg
+                : 'b[height<=720][ext=mp4]/b[height<=720]/b';                          // sans ffmpeg : fichier unique
             await run(url, {
                 noPlaylist: true,
                 noWarnings: true,
                 quiet: true,
                 format: mode === 'audio' ? 'ba[ext=m4a]/ba/b' : video,
+                // H.264 + AAC : lecture fluide sur WhatsApp (VP9/AV1 lagguent sur beaucoup de téléphones)
+                ...(mode !== 'audio' ? { formatSort: 'res:720,vcodec:h264,acodec:aac' } : {}),
                 ...(FFMPEG && mode !== 'audio' ? { mergeOutputFormat: 'mp4', ffmpegLocation: FFMPEG } : {}),
                 concurrentFragments: 4,
                 // YouTube demande un petit script JS pour lire les formats
