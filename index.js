@@ -282,7 +282,8 @@ async function handleMessage(client, event, sid = 'main') {
     const cfg = loadConfig();
     for (const message of event.messages) {
         if (!message.message) continue;
-        const body = (message.message.extendedTextMessage?.text || message.message.conversation || message.message.imageMessage?.caption || message.message.videoMessage?.caption || '').trim();
+        const reply = message.message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+        const body = ((reply && JSON.parse(reply).id) || message.message.extendedTextMessage?.text || message.message.conversation || message.message.imageMessage?.caption || message.message.videoMessage?.caption || '').trim();
         const chat = message.key.remoteJid;
         const sender = message.key.participant || chat;
         const fromMe = message.key.fromMe;
