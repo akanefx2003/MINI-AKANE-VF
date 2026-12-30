@@ -8,7 +8,7 @@
   "engines": { "node": ">=20.0.0" },
   "dependencies": {
     "@itsliaaa/baileys": "0.3.19",
-    "akane-baileys": "github:akanefx2003/Baileys"
+    "akane-baileys": "github:akanefx2003/Baileys",
     "axios": "^1.7.7",
     "file-type": "^19.0.0",
 "youtube-dl-exec": "^3.1.20",
