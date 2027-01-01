@@ -1,4 +1,4 @@
-// mini-akane — bot WhatsApp à plugins (Baileys akane)
+// mini-akane — bot WhatsApp à plugins (Baileys itsliaaa / akane-baileys)
 // Usage : node index.js   (OWNER_NUMBER=242xxxxxxxxx pour le pairing code)
 
 import { makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason, Browsers } from 'akane-baileys';
@@ -11,23 +11,38 @@ import os from 'os';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { exportDeployScript } from './export.js';
 import anticall from './lib/anticall.js';
+import { saveMessage, getStoredMessage } from './lib/messageStore.js';
 
 const __dirname   = path.dirname(fileURLToPath(import.meta.url));
-const BASE_DIR    = process.env.INSTANCE_DIR ? path.resolve(process.env.INSTANCE_DIR) : __dirname; // dossier de données (un par numéro sur le site de déploiement)
+const BASE_DIR    = process.env.INSTANCE_DIR ? path.resolve(process.env.INSTANCE_DIR) : __dirname;
 const PLUGINS_DIR = path.join(__dirname, 'plugins');
 const DB_DIR      = path.join(BASE_DIR, 'database');
 const CONFIG_FILE = path.join(DB_DIR, 'config.json');
 const MENU_IMAGE  = 'https://tinyurl.com/2de82ldk';
-// Vidéo de menu facultative : "menuVideo": "https://..." dans config.json
 const BOT_NAME    = 'mini-akane';
 const VERSION     = '1.0.0';
 const DEV         = 'akane x light';
 const PAIR_CODE   = 'AKANEMD9';
-const DEFAULT_LANG = 'fr';   // 'fr' ou 'en' ("lang" dans config.json est prioritaire)
+const DEFAULT_LANG = 'fr';
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbE3PI53WHTgnzuQ4Z2l';
 
 fs.mkdirSync(PLUGINS_DIR, { recursive: true });
 fs.mkdirSync(DB_DIR, { recursive: true });
+
+// ─── Identité navigateur (Web pour le pairing, Android une fois enregistré) ──
+function pickBrowser(registered, creds) {
+    let b = ['Ubuntu', 'Edge', '20.0.04']; // identité Web pendant le pairing
+    if (registered) {
+        const biz = /smb/i.test(String(creds?.platform || ''));
+        const smb = biz && Browsers && (Browsers.SMB_ANDROID || Browsers.smbAndroid);
+        if (smb) {
+            b = typeof smb === 'function' ? smb('13') : smb;
+        } else if (Browsers && typeof Browsers.android === 'function') {
+            b = Browsers.android('13');
+        }
+    }
+    return b;
+}
 
 // ─── Config ─────────────────────────────────────────────────────────────────
 let _cfg = null;
@@ -39,7 +54,6 @@ function loadConfig() {
     }
     return _cfg;
 }
-// Prefix chosen on the website (applied when it changes, so that setprefix still works)
 function applySitePrefix() {
     const p = process.env.BOT_PREFIX;
     if (!p) return;
@@ -57,10 +71,7 @@ const tr = (fr, en) => (isEn() ? en : fr);
 const chanBtn = () => tr('VOIR LA CHAÎNE 🍁', 'VIEW CHANNEL 🍁');
 
 // ─── Style du cadre (thèmes) ────────────────────────────────────────────────
-// Choisi depuis le site de déploiement (config.json : theme, botName, lang).
-// Les plugins appellent box('│ *titre*', '│', '│ *ligne*') : on convertit selon le thème.
 const FOOT = '> *𝙼𝚒𝚗𝚒-𝚊𝚔𝚊𝚗𝚎 _⚉_*';
-// Les thèmes sont dans bot/themes.json : un thème = un perso (photo dans bot/themes/ ou lien https).
 const THEMES_FILE = path.join(__dirname, 'themes.json');
 const THEMES_DIR = path.join(__dirname, 'themes');
 const DEFAULT_THEME = 'jinwoo';
@@ -77,9 +88,8 @@ function buildThemes() {
     return out;
 }
 const THEMES = buildThemes();
-// Photo du perso prête pour Baileys : lien https => { url }, fichier de bot/themes/ => Buffer (lu une seule fois).
 function themeMedia(th) {
-    if (process.env.BOT_THEME_IMAGE) return { url: process.env.BOT_THEME_IMAGE }; // theme from the website
+    if (process.env.BOT_THEME_IMAGE) return { url: process.env.BOT_THEME_IMAGE };
     if (!th?.image) return null;
     if (th._media !== undefined) return th._media;
     try {
@@ -93,7 +103,7 @@ const themeOf = (cfg = loadConfig()) => THEMES[cfg.theme] && cfg.theme !== '_def
 const currentTheme = () => themeOf();
 const menuImage = () => ({ url: MENU_IMAGE });
 const menuVideo = (cfg = loadConfig()) => (cfg.menuVideo || null);
-const botName = () => BOT_NAME;                 // le nom du bot est fixe
+const botName = () => BOT_NAME;
 const footer = () => FOOT;
 function box(...lines) {
     const th = currentTheme();
@@ -142,7 +152,6 @@ function buildMenu(cfg) {
         info('RUNTIME', fmtUptime(process.uptime())),
         info('PREFIXE', cfg.prefix),
         '*└──────────◈*',
-        // settings : commandes intégrées + plugins qui ne sont ni groupe ni media
         ...bloc('settings', [...new Set([...CORE_SETTINGS, ...[...plugins.values()].filter((p) => !['groupe', 'media'].includes(p.category) && p.enabled !== false).flatMap((p) => p.commands)])]),
         ...bloc('groupe', cmdsOf('groupe')),
         ...bloc('media-ia', cmdsOf('media')),
@@ -150,7 +159,6 @@ function buildMenu(cfg) {
     ].join('\n');
 }
 
-// Carte contact citée au-dessus du menu, au nom du bot
 function botCard(client) {
     const num = String(client.user.id).split('@')[0].split(':')[0];
     return {
@@ -161,7 +169,6 @@ function botCard(client) {
 
 const PREVIEW_TTL = 20 * 60 * 1000;
 
-// Cache des médias déjà envoyés aux serveurs WhatsApp (20 min, comme l'aperçu) : la vidéo n'est pas renvoyée à chaque .menu
 function makeMediaCache(ttl = PREVIEW_TTL) {
     const store = new Map();
     return {
@@ -275,7 +282,7 @@ async function core(client, message, cmd, cfg, args = [], { sid = 'main', isOwne
     }
 }
 const CORE = ['menu', 'ping', 'runtime', 'private', 'public', 'restart', 'liens', 'pair', 'unpair', 'setprefix', 'fwd'];
-const CORE_OPEN = ['menu', 'ping', 'runtime', 'liens']; // accessibles à tous
+const CORE_OPEN = ['menu', 'ping', 'runtime', 'liens'];
 
 // ─── Handler principal ──────────────────────────────────────────────────────
 async function handleMessage(client, event, sid = 'main') {
@@ -293,7 +300,6 @@ async function handleMessage(client, event, sid = 'main') {
         const cands = [k.participant, k.participantAlt, k.remoteJid, k.remoteJidAlt, k.senderPn, k.participantPn].map(digits);
         const isOwner = fromMe || cands.some((c) => c && ownerNums.includes(c));
 
-        // hooks passifs (antilink, antibot…)
         for (const p of plugins.values()) {
             if (typeof p.onMessage === 'function') {
                 try { await p.onMessage(client, message, { config: cfg, box, S, channel: CHANNEL_URL, menuImage: menuImage(cfg) }); } catch (e) { console.error(`onMessage ${p.name}:`, e.message); }
@@ -307,7 +313,7 @@ async function handleMessage(client, event, sid = 'main') {
 
         try {
             if (CORE.includes(cmd)) {
-                if (cmd !== 'pair') {                       // pair : ouvert à tous, même en mode private
+                if (cmd !== 'pair') {
                     if (!CORE_OPEN.includes(cmd) && !isOwner) continue;
                     if (CORE_OPEN.includes(cmd) && !cfg.publicMode && !isOwner) continue;
                 }
@@ -326,138 +332,10 @@ async function handleMessage(client, event, sid = 'main') {
     }
 }
 
-// ─── Connexion (multi-sessions : bot principal + numéros appairés via .pair) ─
+// ─── Connexion (multi-sessions) ─────────────────────────────────────────────
 const SESS_DIR = path.join(BASE_DIR, 'sessions');
-const sessions = new Map();       // sid -> { sock, restarting }
-const pairCooldown = new Map();   // sender -> timestamp
+const sessions = new Map();
+const pairCooldown = new Map();
 
-// Bouton « VOIR LA CHAÎNE » sur tous les messages texte (désactivable : "channelButton": false dans config.json).
-// Les boutons propres aux plugins (copier, lien...) sont gardés. Les anciens formats sont ignorés.
 const SKIP = ['linkPreview', 'react', 'poll', 'pollResult', 'pollUpdate', 'groupInvite', 'headerText', 'sticker', 'audio', 'document', 'delete', 'edit', 'forward', 'contacts', 'location', 'buttonReply', 'listReply', 'flowReply'];
-// Réponses de commandes (texte dans le cadre du thème) → photo du perso + texte en légende.
-const NOT_THEMED = ['linkPreview', 'image', 'video', 'audio', 'sticker', 'document', 'react', 'poll', 'pollResult', 'edit', 'delete', 'forward', 'contacts', 'location', 'groupInvite'];
-function themedContent(c) {
-    try {
-        if (typeof c.text !== 'string' || c.text.length > 1000 || c.mentions?.length || NOT_THEMED.some((k) => k in c) || Object.keys(c).some((k) => /.Footer$/.test(k))) return c;
-        const th = themeOf();
-        if (!c.text.includes(th.end)) return c;
-        const media = themeMedia(th);
-        if (!media) return c;
-        const { text, ...others } = c;
-        return { ...others, image: media, caption: text };
-    } catch { return c; }
-}
-function wrapSend(sock) {
-    const rawSend = sock.sendMessage.bind(sock);
-    sock.sendMessage = async (jid, content, opts) => {
-        if (content && typeof content === 'object') {
-            const { nativeFlow, ...plain } = content;
-            const isText = typeof plain.text === 'string';
-            const rest = themedContent(plain);
-            const own = (Array.isArray(nativeFlow) ? nativeFlow : []).filter((b) => b && typeof b.text === 'string' && ['id', 'url', 'copy', 'call', 'sections'].some((k) => k in b));
-            const addChan = isText && !('linkPreview' in plain) && loadConfig().channelButton !== false && !own.some((b) => b.url === CHANNEL_URL);
-            const buttons = [...own, ...(addChan ? [{ text: chanBtn(), url: CHANNEL_URL }] : [])];
-            const wrappable = buttons.length && !String(jid).endsWith('@newsletter') && jid !== 'status@broadcast'
-                && !SKIP.some((k) => k !== 'linkPreview' && k in rest) && !rest.mentions?.length && (isText || rest.image || rest.video);
-            if (wrappable) {
-                try { return await rawSend(jid, { ...rest, nativeFlow: buttons }, opts); }
-                catch (e) { console.error('boutons :', e.message); }
-            }
-            content = rest;
-        }
-        return rawSend(jid, content, opts);
-    };
-}
-
-function removeSession(sid) {
-    const sess = sessions.get(sid);
-    if (sess) { sess.restarting = true; try { sess.sock.ev.removeAllListeners(); sess.sock.end(undefined); } catch {} }
-    sessions.delete(sid);
-    fs.rmSync(path.join(SESS_DIR, sid), { recursive: true, force: true });
-}
-
-// Démarre une session. Retourne le code de pairing si pairNumber est fourni.
-async function startSession(sid, { pairNumber } = {}) {
-    const dir = path.join(SESS_DIR, sid);
-    const { version } = await fetchLatestBaileysVersion();
-    const { state, saveCreds } = await useMultiFileAuthState(dir);
-
-    const sock = makeWASocket({
-        version, auth: state,
-        logger: pino({ level: 'silent' }),
-        browser: Browsers.ubuntu('Chrome'),
-        markOnlineOnConnect: true,
-        syncFullHistory: false,
-        mediaCache: makeMediaCache(),
-    });
-    wrapSend(sock);
-    anticall(sock, dir); // rejette les appels des numéros non enregistrés
-    const sess = { sock, restarting: false };
-    sessions.set(sid, sess);
-    sock.ev.on('creds.update', saveCreds);
-
-    let pairingCode = null;
-    const useQR = process.env.PAIR_METHOD === 'qr' && sid === 'main';
-    if (!sock.authState.creds.registered && !useQR) {
-        const n = String(pairNumber || (sid === 'main' ? (loadConfig().owner || process.env.OWNER_NUMBER || '221762413172') : sid)).replace(/\D/g, '');
-        await new Promise((r) => setTimeout(r, 4000));
-        try {
-            const code = await sock.requestPairingCode(n, PAIR_CODE);
-            pairingCode = code.match(/.{1,4}/g)?.join('-') || code;
-            console.log(`\n🔐 CODE DE PAIRING [${sid}] (${n}) : ${pairingCode}\n`);
-            console.log(`🔐 CODE : ${pairingCode}`); // read by the website runner
-        } catch (e) { console.error(`❌ pairing [${sid}] :`, e.message); if (sid !== 'main') removeSession(sid); return null; }
-        // session invitée jamais validée au bout de 3 minutes → nettoyage
-        if (sid !== 'main') setTimeout(() => { if (sessions.get(sid)?.sock === sock && !sock.authState.creds.registered) removeSession(sid); }, 180000);
-    }
-
-    sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
-        if (qr && useQR) console.log('🔳 QR : ' + qr); // lu par le site de déploiement
-        if (connection === 'open') {
-            console.log(`✅ ${BOT_NAME} [${sid}] connecté`);
-            // mode \"script\" (site) : on envoie le deploy.js à l'utilisateur, après avoir laissé la session se stabiliser
-            if (process.env.BOT_EXPORT === '1' && sid === 'main') setTimeout(() => exportDeployScript(sock, { sessionDir: dir }).catch((e) => console.error('export:', e.message)), 20000);
-            const cfg = loadConfig();
-            const n = sock.user.id.split(':')[0];
-            if (sid === 'main') {
-                if (!cfg.owner) { cfg.owner = n; saveConfig(cfg); }
-            }
-            sock.sendMessage(`${n}@s.whatsapp.net`, { text: box(tr('🅲🅾🅽🅽🅴🅲🆃🅴', '🅲🅾🅽🅽🅴🅲🆃🅴🅳'), `${BOT_NAME} v${VERSION}`, `${tr('préfixe', 'prefix')} : ${cfg.prefix}`, `${tr('tape', 'type')} ${cfg.prefix}menu`) }).catch(() => {});
-        }
-        if (connection === 'close') {
-            const code = lastDisconnect?.error?.output?.statusCode;
-            console.log('🔌 Connexion fermée');
-            sock.ev.removeAllListeners();
-            try { sock.end(undefined); } catch {}
-            if (sess.restarting || sessions.get(sid) !== sess) return;
-            if (code === DisconnectReason.loggedOut) {
-                if (sid === 'main') { fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
-                return removeSession(sid);
-            }
-            sess.restarting = true;
-            setTimeout(() => startSession(sid).catch((e) => console.error(`restart [${sid}] :`, e.message)), 3000);
-        }
-    });
-
-    sock.ev.on('messages.upsert', (ev) => handleMessage(sock, ev, sid).catch((e) => console.error('handleMessage :', e.message)));
-    return pairingCode;
-}
-
-async function boot() {
-    applySitePrefix();
-    await loadPlugins();
-    fs.mkdirSync(SESS_DIR, { recursive: true });
-    await startSession('main');
-    // relance les bots appairés via .pair
-    for (const d of fs.readdirSync(SESS_DIR)) {
-        if (d === 'main' || !fs.statSync(path.join(SESS_DIR, d)).isDirectory()) continue;
-        if (!fs.existsSync(path.join(SESS_DIR, d, 'creds.json'))) { fs.rmSync(path.join(SESS_DIR, d), { recursive: true, force: true }); continue; }
-        startSession(d).catch((e) => console.error(`session ${d} :`, e.message));
-    }
-}
-
-// keep-alive HTTP (hébergeurs gratuits)
-if (!process.env.INSTANCE_DIR) http.createServer((_, res) => { res.writeHead(200); res.end('mini-akane alive'); }).listen(process.env.PORT || 3000);
-else setInterval(() => console.log('💓'), 60000); // signal de vie lu par le runner du site
-
-boot();
+const NOT_THEMED = ['linkPreview', 'image', 'video', 'audio', 'sticker', 'document', 'react', 'poll', 'pollResult', 'edit', 'delete', 'forward', 'contacts', 'location', '
