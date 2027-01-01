@@ -1,7 +1,7 @@
-// mini-akane — bot WhatsApp à plugins (Baileys itsliaaa)
+// mini-akane — bot WhatsApp à plugins (Baileys akane)
 // Usage : node index.js   (OWNER_NUMBER=242xxxxxxxxx pour le pairing code)
 
-import { makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason, Browsers } from '@itsliaaa/baileys';
+import { makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason, Browsers } from 'akane-baileys';
 import pino from 'pino';
 import fs from 'fs';
 import path from 'path';
