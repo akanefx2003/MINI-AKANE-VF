@@ -4,7 +4,7 @@
 
 import jsQR from 'jsqr';
 import sharp from 'sharp';
-import { downloadContentFromMessage } from '@itsliaaa/baileys';
+import { downloadContentFromMessage } from 'akane-baileys';
 
 const FOOTER = '> _𝙼𝚒𝚗𝚒-𝚊𝚔𝚊𝚗𝚎 Ⓐ_';
 
