@@ -1,5 +1,5 @@
 // plugins/obfuscate.js — Obscurcit un fichier .js (envoyé ou cité)
-import { downloadMediaMessage } from '@itsliaaa/baileys';
+import { downloadMediaMessage } from 'akane-baileys';
 import JavaScriptObfuscator from 'javascript-obfuscator';
 
 // Réglages pour Node.js serveur (selfDefending / debugProtection désactivés exprès : ils font planter un bot)
