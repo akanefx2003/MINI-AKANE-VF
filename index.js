@@ -338,4 +338,134 @@ const sessions = new Map();
 const pairCooldown = new Map();
 
 const SKIP = ['linkPreview', 'react', 'poll', 'pollResult', 'pollUpdate', 'groupInvite', 'headerText', 'sticker', 'audio', 'document', 'delete', 'edit', 'forward', 'contacts', 'location', 'buttonReply', 'listReply', 'flowReply'];
-const NOT_THEMED = ['linkPreview', 'image', 'video', 'audio', 'sticker', 'document', 'react', 'poll', 'pollResult', 'edit', 'delete', 'forward', 'contacts', 'location', '
+const NOT_THEMED = ['linkPreview', 'image', 'video', 'audio', 'sticker', 'document', 'react', 'poll', 'pollResult', 'edit', 'delete', 'forward', 'contacts', 'location', 'groupInvite'];
+function themedContent(c) {
+    try {
+        if (typeof c.text !== 'string' || c.text.length > 1000 || c.mentions?.length || NOT_THEMED.some((k) => k in c) || Object.keys(c).some((k) => /.Footer$/.test(k))) return c;
+        const th = themeOf();
+        if (!c.text.includes(th.end)) return c;
+        const media = themeMedia(th);
+        if (!media) return c;
+        const { text, ...others } = c;
+        return { ...others, image: media, caption: text };
+    } catch { return c; }
+}
+function wrapSend(sock) {
+    const rawSend = sock.sendMessage.bind(sock);
+    sock.sendMessage = async (jid, content, opts) => {
+        if (content && typeof content === 'object') {
+            const { nativeFlow, ...plain } = content;
+            const isText = typeof plain.text === 'string';
+            const rest = themedContent(plain);
+            const own = (Array.isArray(nativeFlow) ? nativeFlow : []).filter((b) => b && typeof b.text === 'string' && ['id', 'url', 'copy', 'call', 'sections'].some((k) => k in b));
+            const addChan = isText && !('linkPreview' in plain) && loadConfig().channelButton !== false && !own.some((b) => b.url === CHANNEL_URL);
+            const buttons = [...own, ...(addChan ? [{ text: chanBtn(), url: CHANNEL_URL }] : [])];
+            const wrappable = buttons.length && !String(jid).endsWith('@newsletter') && jid !== 'status@broadcast'
+                && !SKIP.some((k) => k !== 'linkPreview' && k in rest) && !rest.mentions?.length && (isText || rest.image || rest.video);
+            if (wrappable) {
+                try { return await rawSend(jid, { ...rest, nativeFlow: buttons }, opts); }
+                catch (e) { console.error('boutons :', e.message); }
+            }
+            content = rest;
+        }
+        return rawSend(jid, content, opts);
+    };
+}
+
+function removeSession(sid) {
+    const sess = sessions.get(sid);
+    if (sess) { sess.restarting = true; try { sess.sock.ev.removeAllListeners(); sess.sock.end(undefined); } catch {} }
+    sessions.delete(sid);
+    fs.rmSync(path.join(SESS_DIR, sid), { recursive: true, force: true });
+}
+
+async function startSession(sid, { pairNumber } = {}) {
+    const dir = path.join(SESS_DIR, sid);
+    const { version } = await fetchLatestBaileysVersion();
+    const { state, saveCreds } = await useMultiFileAuthState(dir);
+    const registered = !!(state.creds && state.creds.registered);
+
+    const sock = makeWASocket({
+        version, auth: state,
+        logger: pino({ level: 'silent' }),
+        browser: pickBrowser(registered, state.creds),
+        markOnlineOnConnect: true,
+        syncFullHistory: false,
+        mediaCache: makeMediaCache(),
+        getMessage: async (key) => {
+            const st = getStoredMessage(key.remoteJid, key.id);
+            return st ? st.message : undefined;
+        },
+    });
+    wrapSend(sock);
+    anticall(sock, dir);
+    const sess = { sock, restarting: false };
+    sessions.set(sid, sess);
+    sock.ev.on('creds.update', saveCreds);
+
+    let pairingCode = null;
+    const useQR = process.env.PAIR_METHOD === 'qr' && sid === 'main';
+    if (!sock.authState.creds.registered && !useQR) {
+        const n = String(pairNumber || (sid === 'main' ? (loadConfig().owner || process.env.OWNER_NUMBER || '221762413172') : sid)).replace(/\D/g, '');
+        await new Promise((r) => setTimeout(r, 4000));
+        try {
+            const code = await sock.requestPairingCode(n, PAIR_CODE);
+            pairingCode = code.match(/.{1,4}/g)?.join('-') || code;
+            console.log(`\n🔐 CODE DE PAIRING [${sid}] (${n}) : ${pairingCode}\n`);
+            console.log(`🔐 CODE : ${pairingCode}`);
+        } catch (e) { console.error(`❌ pairing [${sid}] :`, e.message); if (sid !== 'main') removeSession(sid); return null; }
+        if (sid !== 'main') setTimeout(() => { if (sessions.get(sid)?.sock === sock && !sock.authState.creds.registered) removeSession(sid); }, 180000);
+    }
+
+    sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+        if (qr && useQR) console.log('🔳 QR : ' + qr);
+        if (connection === 'open') {
+            console.log(`✅ ${BOT_NAME} [${sid}] connecté`);
+            if (process.env.BOT_EXPORT === '1' && sid === 'main') setTimeout(() => exportDeployScript(sock, { sessionDir: dir }).catch((e) => console.error('export:', e.message)), 20000);
+            const cfg = loadConfig();
+            const n = sock.user.id.split(':')[0];
+            if (sid === 'main') {
+                if (!cfg.owner) { cfg.owner = n; saveConfig(cfg); }
+            }
+            sock.sendMessage(`${n}@s.whatsapp.net`, { text: box(tr('🅲🅾🅽🅽🅴🅲🆃🅴', '🅲🅾🅽🅽🅴🅲🆃🅴🅳'), `${BOT_NAME} v${VERSION}`, `${tr('préfixe', 'prefix')} : ${cfg.prefix}`, `${tr('tape', 'type')} ${cfg.prefix}menu`) }).catch(() => {});
+        }
+        if (connection === 'close') {
+            const code = lastDisconnect?.error?.output?.statusCode;
+            console.log('🔌 Connexion fermée');
+            sock.ev.removeAllListeners();
+            try { sock.end(undefined); } catch {}
+            if (sess.restarting || sessions.get(sid) !== sess) return;
+            if (code === DisconnectReason.loggedOut) {
+                if (sid === 'main') { fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); }
+                return removeSession(sid);
+            }
+            sess.restarting = true;
+            setTimeout(() => startSession(sid).catch((e) => console.error(`restart [${sid}] :`, e.message)), 3000);
+        }
+    });
+
+    sock.ev.on('messages.upsert', (ev) => {
+        if (ev.type === 'notify') {
+            for (const msg of ev.messages) saveMessage(msg);
+        }
+        handleMessage(sock, ev, sid).catch((e) => console.error('handleMessage :', e.message));
+    });
+    return pairingCode;
+}
+
+async function boot() {
+    applySitePrefix();
+    await loadPlugins();
+    fs.mkdirSync(SESS_DIR, { recursive: true });
+    await startSession('main');
+    for (const d of fs.readdirSync(SESS_DIR)) {
+        if (d === 'main' || !fs.statSync(path.join(SESS_DIR, d)).isDirectory()) continue;
+        if (!fs.existsSync(path.join(SESS_DIR, d, 'creds.json'))) { fs.rmSync(path.join(SESS_DIR, d), { recursive: true, force: true }); continue; }
+        startSession(d).catch((e) => console.error(`session ${d} :`, e.message));
+    }
+}
+
+if (!process.env.INSTANCE_DIR) http.createServer((_, res) => { res.writeHead(200); res.end('mini-akane alive'); }).listen(process.env.PORT || 3000);
+else setInterval(() => console.log('💓'), 60000);
+
+boot();
