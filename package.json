@@ -7,7 +7,7 @@
   "scripts": { "start": "node index.js" },
   "engines": { "node": ">=20.0.0" },
   "dependencies": {
-    "akane-baileys": "1.4.0",
+    "akane-baileys": "1.5.0",
     "axios": "^1.7.7",
     "file-type": "^19.0.0",
 "youtube-dl-exec": "^3.1.20",
