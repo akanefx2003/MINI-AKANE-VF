@@ -1,6 +1,29 @@
 // plugins/take.js
 // .take <nom> -> réponds à un sticker : renvoie le même sticker avec ce nom de pack
-import { downloadMediaMessage, normalizeMessageContent } from 'akane-baileys';
+import { downloadMediaMessage, normalizeMessageContent, proto } from 'akane-baileys';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+// WhatsApp ne recopie pas toujours le son dans un message cité : on garde celui de chaque sticker vu
+const ROOT = process.env.INSTANCE_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const STORE = path.join(ROOT, 'database', 'stickers-son.json');
+const MAX_SAVED = 500;
+let sounds;
+function loadSounds() {
+    if (!sounds) { try { sounds = new Map(JSON.parse(fs.readFileSync(STORE, 'utf8'))); } catch { sounds = new Map(); } }
+    return sounds;
+}
+
+// cherche le sticker dans le message, quelle que soit l'enveloppe (éphémère, vue unique, sticker avec son...)
+function findSticker(content, depth = 0) {
+    if (!content || depth > 6) return null;
+    if (content.stickerMessage) return content.stickerMessage;
+    for (const value of Object.values(content)) {
+        if (value?.message) { const found = findSticker(value.message, depth + 1); if (found) return found; }
+    }
+    return null;
+}
 
 // découpe un fichier WebP en blocs [type, données]
 function readChunks(webp) {
@@ -68,13 +91,26 @@ export default {
     name: 'take',
     commands: ['take'],
     category: 'media',
+
+    // appelé pour chaque message : mémorise le son des stickers reçus et envoyés
+    async onMessage(client, message) {
+        const audio = findSticker(message.message)?.audioMessage;
+        if (!audio) return;
+        const store = loadSounds();
+        const data = proto.Message.encode(proto.Message.fromObject({ audioMessage: audio })).finish();
+        store.set(message.key.id, Buffer.from(data).toString('base64'));
+        while (store.size > MAX_SAVED) store.delete(store.keys().next().value);
+        try {
+            fs.mkdirSync(path.dirname(STORE), { recursive: true });
+            fs.writeFileSync(STORE, JSON.stringify([...store]));
+        } catch (e) { console.error('[TAKE] mémoire :', e.message); }
+    },
+
     async handler(client, message, args = []) {
         const chat = message.key.remoteJid;
         const say = (text) => client.sendMessage(chat, { text }, { quoted: message });
         const ctx = normalizeMessageContent(message.message)?.extendedTextMessage?.contextInfo;
-        // un sticker avec son est rangé dans une enveloppe à part
-        const raw = ctx?.quotedMessage?.audioStickerMessage?.message || ctx?.quotedMessage;
-        const sticker = normalizeMessageContent(raw)?.stickerMessage;
+        const sticker = findSticker(ctx?.quotedMessage);
         const name = args.join(' ').trim().slice(0, 40);
 
         if (!sticker) return say('> *Réponds à un sticker avec .take nom*');
@@ -85,7 +121,10 @@ export default {
             const key = { remoteJid: chat, id: ctx.stanzaId, participant: ctx.participant };
             const get = (content) => downloadMediaMessage({ key, message: content }, 'buffer', {});
             const data = rename(await get({ stickerMessage: sticker }), name);
-            const sound = sticker.audioMessage ? await get({ audioMessage: sticker.audioMessage }) : null;
+            const saved = loadSounds().get(ctx.stanzaId);
+            const audio = sticker.audioMessage || (saved && proto.Message.decode(Buffer.from(saved, 'base64')).audioMessage);
+            const sound = audio ? await get({ audioMessage: audio }) : null;
+            console.log(`[TAKE] son : ${sound ? 'gardé' : 'aucun trouvé'}`);
             await client.sendMessage(chat, { sticker: data, isAnimated: !!sticker.isAnimated, ...(sound ? { sound } : {}) }, { quoted: message });
         } catch (e) {
             console.error('[TAKE]:', e.message);
